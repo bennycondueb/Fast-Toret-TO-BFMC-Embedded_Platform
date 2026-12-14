@@ -29,12 +29,14 @@
 */
 
 #include <drivers/steeringmotor.hpp>
+#include <drivers/calibration_data.hpp>
+#include <utils/cubicspline.hpp>
 
 #define scaling_factor_1 10
 #define scaling_factor_2 100
-#define calibrated 0
-#define calib_sup_limit 0
-#define calib_inf_limit 0
+
+static_assert(drivers::calib::kCalibFormatVersion == 1,
+              "calibration_data.hpp has another format: regenerate it with the Brain calibration");
 
 namespace drivers{
     /**
@@ -130,7 +132,7 @@ namespace drivers{
     {
         pwm_value = zero_default;
 
-        if(calibrated == 1)
+        if(calib::kSteerCalibrated)
         {
             pwm_value = computePWMPolynomial(f_angle);
         }
@@ -142,18 +144,14 @@ namespace drivers{
         
     };
 
-    /** @brief  It converts angle degree to duty cycle for pwm signal. 
+    /** @brief  It converts angle degree to duty cycle for pwm signal, with the calibrated spline (calibration_data.hpp). 
      * 
      *  @param f_angle    angle degree
      *  \return     new `pwm_value`
      */
     int CSteeringMotor::computePWMPolynomial(int steering)
     {
-        int64_t y=zero_default;
-        // POLYNOMIAL CODE START
-
-        // POLYNOMIAL CODE END
-        return (int)y;
+        return (int)utils::evalCubicSpline(steering, calib::kSteerKnots, calib::kSteerCoeffs, calib::kSteerSegments, calib::kScale);
     }
 
     /**
@@ -165,9 +163,9 @@ namespace drivers{
     */
     int CSteeringMotor::inRange(int f_angle){
 
-        if(calibrated == 1){
-            if(f_angle < calib_inf_limit) return calib_inf_limit;
-            if(f_angle > calib_sup_limit) return calib_sup_limit;
+        if(calib::kSteerCalibrated){
+            if(f_angle < calib::kSteerInfLimit) return calib::kSteerInfLimit;
+            if(f_angle > calib::kSteerSupLimit) return calib::kSteerSupLimit;
             return f_angle;
         } else{
             if(f_angle < m_inf_limit) return m_inf_limit;
@@ -178,16 +176,16 @@ namespace drivers{
     };
 
     int CSteeringMotor::get_upper_limit(){
-        if(calibrated == 1){
-            return calib_sup_limit;
+        if(calib::kSteerCalibrated){
+            return calib::kSteerSupLimit;
         } else{
             return m_sup_limit;
         }
     };
 
     int CSteeringMotor::get_lower_limit(){
-        if(calibrated == 1){
-            return calib_inf_limit;
+        if(calib::kSteerCalibrated){
+            return calib::kSteerInfLimit;
         } else{
             return m_inf_limit;
         }

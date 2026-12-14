@@ -29,10 +29,11 @@
 */
 
 #include <drivers/speedingmotor.hpp>
+#include <drivers/calibration_data.hpp>
+#include <utils/cubicspline.hpp>
 
-#define calibrated 0
-#define calib_sup_limit 500
-#define calib_inf_limit -500
+static_assert(drivers::calib::kCalibFormatVersion == 1,
+              "calibration_data.hpp has another format: regenerate it with the Brain calibration");
 
 namespace drivers{
     /**
@@ -73,7 +74,7 @@ namespace drivers{
         pwm_value = zero_default;
 
         if (f_speed != 0) {
-            if (calibrated == 1)
+            if (calib::kSpeedCalibrated)
             {
                 pwm_value = computePWMPolynomial(f_speed);
             }
@@ -85,18 +86,14 @@ namespace drivers{
         m_pwm_pin.pulsewidth_us(pwm_value);
     };
 
-    /** @brief  It converts speed reference to duty cycle for pwm signal. 
+    /** @brief  It converts speed reference to duty cycle for pwm signal, with the calibrated spline (calibration_data.hpp). 
      * 
      *  @param f_speed    speed
      *  \return        new `pwm_value`
     */
     int CSpeedingMotor::computePWMPolynomial(int speed)
     {
-        int64_t y=zero_default;
-        // POLYNOMIAL CODE START
-
-        // POLYNOMIAL CODE END
-        return (int)y;
+        return (int)utils::evalCubicSpline(speed, calib::kSpeedKnots, calib::kSpeedCoeffs, calib::kSpeedSegments, calib::kScale);
     }
 
     /** @brief  It puts the brushless motor into brake state, 
@@ -175,9 +172,9 @@ namespace drivers{
     */
     int CSpeedingMotor::inRange(int f_speed){
 
-        if(calibrated == 1){
-            if(f_speed < calib_inf_limit) return calib_inf_limit;
-            if(f_speed > calib_sup_limit) return calib_sup_limit;
+        if(calib::kSpeedCalibrated){
+            if(f_speed < calib::kSpeedInfLimit) return calib::kSpeedInfLimit;
+            if(f_speed > calib::kSpeedSupLimit) return calib::kSpeedSupLimit;
             return f_speed;
         } else{
             if(f_speed < m_inf_limit) return m_inf_limit;
@@ -188,16 +185,16 @@ namespace drivers{
     };
 
     int CSpeedingMotor::get_upper_limit(){
-        if(calibrated == 1){
-            return calib_sup_limit;
+        if(calib::kSpeedCalibrated){
+            return calib::kSpeedSupLimit;
         } else{
             return m_sup_limit;
         }
     };
 
     int CSpeedingMotor::get_lower_limit(){
-        if(calibrated == 1){
-            return calib_inf_limit;
+        if(calib::kSpeedCalibrated){
+            return calib::kSpeedInfLimit;
         } else{
             return m_inf_limit;
         }
